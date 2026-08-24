@@ -1,5 +1,7 @@
 # Telebirr Payment Gateway Integration — PHP Reference
 
+[![Security and PHP Quality](https://github.com/DagemawiDeveloper/Telebirr/actions/workflows/security.yml/badge.svg)](https://github.com/DagemawiDeveloper/Telebirr/actions/workflows/security.yml)
+
 A PHP reference implementation for integrating a merchant application with the Telebirr payment flow: obtaining a fabric token, creating a signed pre-order request, generating the client raw request and receiving payment notifications.
 
 > **Security note:** the current version expects merchant credentials and the RSA private key to be supplied at runtime. Do not place real secrets or private keys in this repository.
@@ -15,6 +17,7 @@ A PHP reference implementation for integrating a merchant application with the T
 - callback/notification endpoint integration
 - browser/client handoff for payment initiation
 - cURL-based HTTPS API communication
+- complete Git-history secret scanning in CI
 
 ## Payment flow
 
@@ -98,14 +101,17 @@ The repository has been hardened so that the current branch:
 - uses cryptographically secure random nonces
 - enables TLS peer and hostname verification for gateway requests
 - checks HTTP/cURL failures instead of silently returning them
+- scans complete reachable Git history with Gitleaks on every pull request
+- rejects tracked `.pem`, `.key`, `.p12`, and `.pfx` files in CI
+- lints all PHP source before merge
 
-See [`SECURITY.md`](SECURITY.md) before using this code as an integration reference.
+See [`SECURITY.md`](SECURITY.md) before using this code as an integration reference. See [`SECURITY-HISTORY.md`](SECURITY-HISTORY.md) for the all-history verification and credential-rotation procedure.
 
 ## Production guidance
 
 Before production use:
 
-1. Rotate all historical/development credentials that may ever have been committed or shared.
+1. Rotate any historical/development credential that may ever have been committed, logged, copied into an artifact, or shared outside its intended environment.
 2. Use official/current Telebirr merchant documentation for endpoint and field requirements.
 3. Keep private keys in a secret manager or protected filesystem path.
 4. Validate callback authenticity and make payment notification handling idempotent.
@@ -113,11 +119,25 @@ Before production use:
 6. Add structured logging without logging secrets or full sensitive payloads.
 7. Add automated integration tests against the supported sandbox environment.
 
+## Security verification
+
+The CI workflow checks the complete reachable history, not only the current checkout:
+
+```bash
+gitleaks git . --log-opts="--all" --redact
+```
+
+A clean scan is a useful control, but it does not invalidate a credential that was copied elsewhere. Rotation remains mandatory after any confirmed exposure.
+
 ## Portfolio context
 
 This repository is useful as an example of the lower-level work involved in payment integrations: request signing, token exchange, external API communication, callback design and secret management.
 
 For a more modern Laravel webhook/integration architecture, see [RelayHub](https://github.com/DagemawiDeveloper/laravel-api-integration-demo).
+
+## License
+
+This repository is available under the MIT License. See [`LICENSE`](LICENSE).
 
 ## Author
 
