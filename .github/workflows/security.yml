@@ -1,0 +1,60 @@
+name: Security and PHP Quality
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-history:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout complete Git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan repository and history with Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  php-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, openssl
+          coverage: none
+
+      - name: PHP syntax check
+        shell: bash
+        run: |
+          files="$(find Api -type f -name '*.php' -print)"
+          if [ -z "$files" ]; then
+            echo 'No PHP files found.'
+            exit 1
+          fi
+          while IFS= read -r file; do
+            php -l "$file"
+          done <<< "$files"
+
+      - name: Reject tracked private-key files
+        shell: bash
+        run: |
+          tracked="$(git ls-files '*.pem' '*.key' '*.p12' '*.pfx')"
+          if [ -n "$tracked" ]; then
+            echo 'Private-key material must not be tracked:'
+            printf '%s\n' "$tracked"
+            exit 1
+          fi
+          echo 'No private-key files are tracked.'
